@@ -2717,7 +2717,12 @@ function renderTireCostProfitRow(root, cp){
       legend:legendRows(series),
       tooltip:{trigger:'axis',confine:true,textStyle:{fontSize:11}},
       xAxis:{type:'category',data:cp.dates,boundaryGap:false,
-        axisLabel:{fontSize:9,color:'#8a93a3',interval:'auto'},
+        axisLabel:{fontSize:9,color:'#8a93a3',
+          interval:function(i){
+            var m = parseInt(cp.dates[i].slice(5,7),10);
+            return i===0 || m !== parseInt(cp.dates[i-1].slice(5,7),10);
+          },
+          formatter:function(v){ return parseInt(v.slice(5,7),10) + '月'; }},
         axisLine:{lineStyle:{color:'#e5e9f0'}},axisTick:{show:false}},
       yAxis:{type:'value',scale:true,name:yName||'',
         nameTextStyle:{fontSize:9,color:'#8a93a3'},
