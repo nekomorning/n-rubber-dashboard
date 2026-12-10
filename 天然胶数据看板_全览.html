@@ -2706,11 +2706,19 @@ function renderTireCostProfitRow(root, cp){
     card.appendChild(div); grid.appendChild(card);
     return div;
   }
+  function legendRows(series){
+    var names = series.map(function(s){ return s.name; });
+    var mid = names.length > 6 ? 4 : Math.ceil(names.length / 2);
+    var rows = [names.slice(0, mid), names.slice(mid)].filter(function(r){ return r.length; });
+    return rows.map(function(r, i){
+      return {show:true,type:'plain',top:i * 13,left:0,right:0,itemWidth:8,itemHeight:2,itemGap:5,icon:'rect',
+        data:r,textStyle:{fontSize:8,color:'#6b7686'}};
+    });
+  }
   function baseOpt(yName, series){
     return {animation:false,
       grid:{left:6,right:8,top:30,bottom:2,containLabel:true},
-      legend:{show:true,top:0,right:0,type:'scroll',itemWidth:10,itemHeight:2,icon:'rect',
-        textStyle:{fontSize:9,color:'#6b7686'}},
+      legend:legendRows(series),
       tooltip:{trigger:'axis',confine:true,textStyle:{fontSize:11}},
       xAxis:{type:'category',data:cp.dates,boundaryGap:false,
         axisLabel:{fontSize:9,color:'#8a93a3',interval:'auto'},
