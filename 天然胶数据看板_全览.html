@@ -2438,11 +2438,13 @@ function tfTable(box, t){
   var body = (t.rows || []).map(function(r){
     return '<tr>' + r.map(function(v, i){
       var h = head[i] || '';
-      var isDelta = /同比|环比|变化|增减/.test(h);
+      var isDelta = (t.deltaRowLabels && t.deltaRowLabels.indexOf(String(r[0])) >= 0) ||
+                    /同比|环比|变化|增减/.test(h);
       var cls = (isDelta && typeof v === 'number') ? numCls(v) : '';
       if(/合计|总计/.test(h)) cls += ' td-sum' + (/进口/.test(h) ? ' imp' : '');
-      var txt = (v === null || v === undefined) ? '—' :
-        ((/同比|环比/.test(h) && /%/.test(h)) ? fmt(v, 1) + '%' : fmt(v, 1));
+      var txt = (v === null || v === undefined || v === '') ? '—' :
+        (typeof v === 'number') ?
+          ((/同比|环比/.test(h) && /%/.test(h)) ? fmt(v, 1) + '%' : fmt(v, 1)) : String(v);
       return '<td class="' + cls + '">' + txt + '</td>';
     }).join('') + '</tr>';
   }).join('');
@@ -2453,32 +2455,43 @@ function tfTable(box, t){
     (t.foot ? '<div class="xnote">' + t.foot + '</div>' : '');
   box.appendChild(wrap);
 }
+/* 概览表拆三张：月度数据 → 累计同比 → 年度数据（对齐合成胶「先表后图」结构） */
+function tfSplitTables(t){
+  var fm = /单位：([^；;。]+)/.exec(t.foot || '');
+  var unit = fm ? '（单位：' + fm[1] + '）' : '';
+  var monthly = [], ytd = [], yearly = [];
+  (t.rows || []).forEach(function(r){
+    var y = String(r[0] === null || r[0] === undefined ? '' : r[0]).trim();
+    var m = String(r[1] === null || r[1] === undefined ? '' : r[1]).trim();
+    var dt = String(r[2] === null || r[2] === undefined ? '' : r[2]).trim();
+    if(y && m) monthly.push(r);
+    else if(/YTD|同比/.test(dt)) ytd.push([dt, m].concat(r.slice(3)));
+    else if(dt) yearly.push([dt].concat(r.slice(3)));
+    else monthly.push(r);
+  });
+  var out = [], base = t.title || '';
+  if(monthly.length) out.push({title: base + ' · 月度数据' + unit, head: t.head, rows: monthly, foot: t.foot});
+  if(ytd.length) out.push({title: base + ' · 累计同比' + unit,
+    head: ['期间', '累计区间'].concat(t.head.slice(3)), rows: ytd, deltaRowLabels: ['同比']});
+  if(yearly.length) out.push({title: base + ' · 年度数据' + unit,
+    head: ['年份'].concat(t.head.slice(3)), rows: yearly});
+  return out;
+}
 function renderTradeFlowBoard(bd, ds, mk){
   var box = document.createElement('div'); box.className = 'board-body'; mk.appendChild(box);
   addNote(box, ds.subtitle + ' · 截至 ' + (ds.asof || window.__TRADEFLOW_ASOF__ || ''));
-  (ds.tables || []).forEach(function(t){ tfTable(box, t); });
-  (ds.rows || []).forEach(function(row){
-    if(row.single && row.charts && row.charts[0] && row.charts[0].details && row.charts[0].details.length){
-      var c = row.charts[0];
-      var holder = document.createElement('div'); holder.className = 'tf-single';
-      box.appendChild(holder);
-      tfDrawCard(holder, c, 1);
-      var btn = document.createElement('button'); btn.type = 'button';
-      btn.className = 'tf-expand'; btn.textContent = '展开 · ' + c.details.length + ' 个分国别图';
-      holder.appendChild(btn);
-      var det = document.createElement('div'); det.className = 'tf-details'; det.style.display = 'none';
-      holder.appendChild(det);
-      var dg = document.createElement('div'); dg.className = 'grid c4'; det.appendChild(dg);
-      c.details.forEach(function(x){ tfDrawCard(dg, x, 4); });
-      btn.addEventListener('click', function(){
-        var open = det.style.display === 'none';
-        det.style.display = open ? '' : 'none';
-        btn.textContent = (open ? '收起' : '展开 · ' + c.details.length + ' 个分国别图') + ' · ' + c.title;
-        if(open) setTimeout(function(){ dg.querySelectorAll('.chart').forEach(function(el){
-          var ins = echarts.getInstanceByDom(el); if(ins) ins.resize();
-        }); }, 30);
-      });
-      return;
+  (ds.tables || []).forEach(function(t){ tfSplitTables(t).forEach(function(x){ tfTable(box, x); }); });
+  var rows = ds.rows || [], ri = 0;
+  while(ri < rows.length){
+    var row = rows[ri];
+    if(row.single && row.charts && row.charts.length){
+      /* 同板块连续主图并排一行（如泰国/印尼 天胶·半钢·全钢），展开看分国别明细 */
+      var grp = [];
+      while(ri < rows.length && rows[ri].single && rows[ri].charts && rows[ri].charts.length){
+        grp.push(rows[ri]); ri++;
+      }
+      tfGroup(box, grp);
+      continue;
     }
     var lbl = document.createElement('div'); lbl.className = 'row-label';
     lbl.textContent = row.label; box.appendChild(lbl);
@@ -2486,6 +2499,43 @@ function renderTradeFlowBoard(bd, ds, mk){
     grid.className = 'grid c' + (row.charts.length >= 5 ? 5 : 4);
     box.appendChild(grid);
     row.charts.forEach(function(x){ tfDrawCard(grid, x, row.charts.length); });
+    ri++;
+  }
+}
+/* 连续 single 行成组：主图并排一行 + 一个展开按钮（明细按主图分小节） */
+function tfGroup(box, grp){
+  var holder = document.createElement('div'); holder.className = 'tf-single';
+  box.appendChild(holder);
+  var detSets = [];
+  var grid = document.createElement('div');
+  grid.className = 'grid c' + (grp.length >= 4 ? 4 : 3);
+  holder.appendChild(grid);
+  grp.forEach(function(r){
+    r.charts.forEach(function(c){
+      tfDrawCard(grid, c, Math.max(grp.length, 3));
+      if(c.details && c.details.length) detSets.push(c);
+    });
+  });
+  if(!detSets.length) return;
+  var total = detSets.reduce(function(a, c){ return a + c.details.length; }, 0);
+  var btn = document.createElement('button'); btn.type = 'button';
+  btn.className = 'tf-expand'; btn.textContent = '展开 · ' + total + ' 个分国别图';
+  holder.appendChild(btn);
+  var det = document.createElement('div'); det.className = 'tf-details'; det.style.display = 'none';
+  holder.appendChild(det);
+  detSets.forEach(function(c){
+    var lbl = document.createElement('div'); lbl.className = 'row-label';
+    lbl.textContent = c.title + ' · 分国别'; det.appendChild(lbl);
+    var dg = document.createElement('div'); dg.className = 'grid c4'; det.appendChild(dg);
+    c.details.forEach(function(x){ tfDrawCard(dg, x, 4); });
+  });
+  btn.addEventListener('click', function(){
+    var open = det.style.display === 'none';
+    det.style.display = open ? '' : 'none';
+    btn.textContent = (open ? '收起' : '展开 · ' + total + ' 个分国别图');
+    if(open) setTimeout(function(){ det.querySelectorAll('.chart').forEach(function(el){
+      var ins = echarts.getInstanceByDom(el); if(ins) ins.resize();
+    }); }, 30);
   });
 }
 
