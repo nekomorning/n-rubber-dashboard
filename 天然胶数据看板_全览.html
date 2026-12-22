@@ -360,11 +360,18 @@ table.data.collapsed tr.hist{display:none;}
 .grid.c4{grid-template-columns:repeat(4,1fr);}
 .grid.c5{grid-template-columns:repeat(5,1fr);}
 .tf-single{margin:8px 0 14px;}
-.tf-sum{display:inline-flex;gap:10px;flex-wrap:wrap;align-items:baseline;}
-.tf-kv{font-size:11.5px;color:#6b7686;white-space:nowrap;}
-.tf-kv b{font-size:12.5px;color:#2a3345;font-weight:700;}
-.tf-kv b.up{color:var(--up);} .tf-kv b.down{color:var(--down);} .tf-kv b.flat{color:var(--flat);}
-.tf-unit{margin-left:auto;font-size:11px;color:#8a93a3;white-space:nowrap;}
+/* 贸易流季节图精简指标行（复刻合成胶）：单行等字号，红涨绿跌，最新/累计黑色 */
+#boards-trade .card .meta .sm-row{display:flex;align-items:baseline;gap:5px;width:100%;
+  font-size:11px;line-height:1.5;white-space:nowrap;flex-wrap:nowrap;letter-spacing:-0.1px;}
+#boards-trade .card .meta .sm-row span,#boards-trade .card .meta .sm-row .chg{font-size:inherit;font-weight:400;white-space:nowrap;}
+#boards-trade .card .meta .sm-row b{font-size:inherit;font-weight:600;}
+#boards-trade .card .meta .sm-row .chg.up{color:var(--up);}
+#boards-trade .card .meta .sm-row .chg.down{color:var(--down);}
+#boards-trade .card .meta .sm-row .chg.flat{color:var(--flat);}
+#boards-trade .card .meta .sm-row .unit{margin-left:auto;color:var(--sub);}
+/* 贸易流季节图加高（与合成胶一致，避免过扁） */
+#boards-trade .card .chart{height:270px;}
+@media (max-width:720px){ #boards-trade .card .chart{height:230px;} }
 .tf-banner{margin:2px 0 14px;background:#fff;border:1px solid #e5e9f0;border-radius:12px;
   padding:10px 14px 8px;box-shadow:0 2px 10px rgba(31,55,84,.07);}
 .tf-banner img{display:block;width:100%;height:auto;border-radius:4px;}
@@ -2390,34 +2397,34 @@ function tfStat(x){
   return {v: v, mom: mom, yoy: yoy, ytd: ytd, diff: diff, pct: pct,
           dec: (x.dec === undefined ? 1 : x.dec)};
 }
-function tfSigned(v, dec){
-  if(v === null || v === undefined) return '—';
-  return (v > 0 ? '+' : '') + fmt(v, dec);
-}
 function tfStatHtml(x){
-  var s = tfStat(x), dec = (x.dec === undefined ? 1 : x.dec);
-  var unit = x.unit ? '<span class="tf-unit">' + x.unit + '</span>' : '';
-  if(!s) return '<span class="tf-sum"></span>' + unit;
-  var ytd = (s.diff === null) ? '—' :
-    tfSigned(s.diff, dec) + (s.pct === null ? '' : ' ' + tfSigned(s.pct, 1) + '%');
-  return '<span class="tf-sum">' +
-      '<span class="tf-kv">最新 <b>' + fmt(s.v, dec) + '</b></span>' +
-      '<span class="tf-kv">环比 <b class="' + numCls(s.mom) + '">' + tfSigned(s.mom, dec) + '</b></span>' +
-      '<span class="tf-kv">同比 <b class="' + numCls(s.yoy) + '">' + tfSigned(s.yoy, dec) + '</b></span>' +
-      '<span class="tf-kv">累计 <b>' + fmt(s.ytd, dec) + '</b></span>' +
-      '<span class="tf-kv">累计同比 <b class="' + numCls(s.diff) + '">' + ytd + '</b></span>' +
-    '</span>' + unit;
+  /* 复刻合成胶 seasonMeta：全部取整（四舍五入，|v|<0.5 视为持平），累计同比 差值与 % 分列 */
+  var s = tfStat(x);
+  var unit = x.unit ? '<span class="unit">' + x.unit + '</span>' : '';
+  if(!s) return '<span>暂无数据</span>' + unit;
+  function f0(v){ return (v === null || v === undefined) ? '—' : String(Math.round(v)); }
+  function d0(v){ return (v === null || v === undefined) ? '—' : ((v >= 0.5 ? '+' : '') + Math.round(v)); }
+  function cl(v){ return (v === null || v === undefined || Math.abs(v) < 0.5) ? 'flat' : (v > 0 ? 'up' : 'down'); }
+  var c = cl(s.diff);
+  var pct = (s.pct === null || s.pct === undefined) ? '—' : d0(s.pct) + '%';
+  return '<div class="sm-row">' +
+      '<span>最新<b>' + f0(s.v) + '</b></span>' +
+      '<span class="chg ' + cl(s.mom) + '">环比<b>' + d0(s.mom) + '</b></span>' +
+      '<span class="chg ' + cl(s.yoy) + '">同比<b>' + d0(s.yoy) + '</b></span>' +
+      '<span>累计<b>' + f0(s.ytd) + '</b></span>' +
+      '<span class="chg ' + c + '">累计同比<b>' + d0(s.diff) + '</b></span>' +
+      '<span class="chg ' + c + '"><b>' + pct + '</b></span>' +
+      unit + '</div>';
 }
 function tfDrawCard(parent, x, gridN){
   var c = mkCard(x.title, '', tfStatHtml(x));
   parent.appendChild(c.el);
   var ys = tfYears(x);
   var series = ys.map(function(y){
-    return {name: y, color: yearColor(y), width: (y === '2026' ? 2.4 : 1.6),
-            z: (y === '2026' ? 10 : 5), data: (x.series[y] || []).slice(0, 12)};
+    return {name: y, color: yearColor(y), width: 1.6, data: (x.series[y] || []).slice(0, 12)};
   });
   drawLines(c.div, {xlabels: TF_XLAB, dec: (x.dec === undefined ? 1 : x.dec),
-                    xInterval: 1, yName: '', series: series});
+                    xInterval: 0, yName: '', series: series});
   return c;
 }
 function tfTable(box, t){
