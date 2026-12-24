@@ -838,6 +838,12 @@ var YEAR_COLORS={
   "2027":"#8E44AD"   // 紫（换月后的新合约年，与 2022 的 #8B5CF6 区分；与周报页配色一致）
 };
 function yearColor(y){ return YEAR_COLORS[String(y)] || "#888888"; }
+// 三个含 2027 线的跨年窗口图配色整体后移一年（2026 红、2027 黑），其余图保持 2021-2026 配色
+var SHIFT_YEAR_KEYS={"RU5-9月差":1,"非标基差：泰混-RU05":1,"非标基差：泰混-RU09":1};
+function cardYearColor(key,y){
+  var s=SHIFT_YEAR_KEYS[key];
+  return s ? (YEAR_COLORS[String(Number(y)-s)] || "#888888") : yearColor(y);
+}
 
 // 年份全集：页面年份 ∪ 各指标 series 中实际出现的年份。
 // 月差/基差等「跨年窗口」指标的窗口跨越换月日，会带出下一年度（如 2027），
@@ -1012,8 +1018,8 @@ function makeCard(ch,ticks,grid,row){
     series.push({
       name:String(y), type:"line", showSymbol:singlePt, symbolSize:singlePt?6:4, connectNulls:true,
       data:pts,
-      lineStyle:{width: isLatest?2.2:1.4, color:yearColor(y)},
-      itemStyle:{color:yearColor(y)},
+      lineStyle:{width: isLatest?2.2:1.4, color:cardYearColor(ch.key,y)},
+      itemStyle:{color:cardYearColor(ch.key,y)},
       emphasis:{focus:"series"},
       z: isLatest?10:5
     });
