@@ -983,8 +983,8 @@ function makeCard(ch,ticks,grid,row){
       '<span class="val">'+fmt(st.latest,ind.dec)+'<span class="unit"> '+ind.unit+'</span></span>'+
       pctSpan("环比",st.pct)+pctSpan("同比",st.weekPct)+pctSpan("累计同比",st.ytdPct);
   } else {
-    // 月差类指标：环比只显示增减额，不显示 %（价差穿越零点时百分比失真）
-    var noPct = (st.noPct===true) || /月差/.test(ind.title||'');
+    // 月差类、百分比单位指标：环比只显示增减额/百分点，不显示括号里的环比%（避免与指标自身 % 混淆）
+    var noPct = (st.noPct===true) || /月差/.test(ind.title||'') || ind.unit==='%';
     var chgTxt = arrow(st.chg)+' '+(st.chg>0?"+":"")+fmt(st.chg,ind.dec)+
         (noPct ? '' : '（'+(st.pct===null?"—":(st.pct>0?"+":"")+st.pct.toFixed(DEC_PCT)+"%")+'）');
     metaHtml=
@@ -3062,8 +3062,8 @@ function exportOption(D, ch){
   var valTxt=fmt(st.latest,ind.dec)+" "+ind.unit;
   var chgTxt="";
   if(st.chg!==null && st.chg!==undefined){
-    // 月差类：只显示环比增减额，不显示 %
-    var noPctBig = (st.noPct===true) || /月差/.test(ind.title||'');
+    // 月差类、百分比单位指标：只显示环比增减额/百分点，不显示括号里的环比 %
+    var noPctBig = (st.noPct===true) || /月差/.test(ind.title||'') || ind.unit==='%';
     chgTxt=arrow(st.chg)+" "+(st.chg>0?"+":"")+fmt(st.chg,ind.dec)
       + (noPctBig ? "" : " （" + (st.pct===null ? "—" : (st.pct>0?"+":"") + st.pct.toFixed(DEC_PCT) + "%") + "）");
   }
