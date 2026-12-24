@@ -3050,7 +3050,7 @@ function exportOption(D, ch){
     legend.push(String(y));
     var isLatest=(y===yrs[yrs.length-1]);
     series.push({name:String(y), type:"line", showSymbol:false, connectNulls:true, data:pts,
-      lineStyle:{width:isLatest?2.4:1.4, color:yearColor(y)}, itemStyle:{color:yearColor(y)},
+      lineStyle:{width:isLatest?2.4:1.4, color:cardYearColor(ch.key,y)}, itemStyle:{color:cardYearColor(ch.key,y)},
       emphasis:{focus:"series"}, z:isLatest?10:5});
   });
   if(ind.forecast && ind.forecast.length){
