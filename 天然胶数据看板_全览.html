@@ -2412,16 +2412,16 @@ function tfStatHtml(x){
   if(!s) return '<span>暂无数据</span>' + unit;
   function f0(v){ return (v === null || v === undefined) ? '—' : String(Math.round(v)); }
   function d0(v){ return (v === null || v === undefined) ? '—' : ((v >= 0.5 ? '+' : '') + Math.round(v)); }
+  /* 累计同比 % 带符号显示（2026-12-28 用户反馈：+2 0% 易误读为 +20% → 改为 +2，+0%） */
+  function dpct(v){ return (v === null || v === undefined) ? '—' : ((v >= 0.5 ? '+' : (v <= -0.5 ? '' : '+')) + Math.round(v) + '%'); }
   function cl(v){ return (v === null || v === undefined || Math.abs(v) < 0.5) ? 'flat' : (v > 0 ? 'up' : 'down'); }
   var c = cl(s.diff);
-  var pct = (s.pct === null || s.pct === undefined) ? '—' : d0(s.pct) + '%';
   return '<div class="sm-row">' +
       '<span>最新<b>' + f0(s.v) + '</b></span>' +
       '<span class="chg ' + cl(s.mom) + '">环比<b>' + d0(s.mom) + '</b></span>' +
       '<span class="chg ' + cl(s.yoy) + '">同比<b>' + d0(s.yoy) + '</b></span>' +
       '<span>累计<b>' + f0(s.ytd) + '</b></span>' +
-      '<span class="chg ' + c + '">累计同比<b>' + d0(s.diff) + '</b></span>' +
-      '<span class="chg ' + c + '"><b>' + pct + '</b></span>' +
+      '<span class="chg ' + c + '">累计同比<b>' + d0(s.diff) + '</b>，<b>' + dpct(s.pct) + '</b></span>' +
       unit + '</div>';
 }
 function tfDrawCard(parent, x, gridN){
