@@ -453,6 +453,15 @@ function cardYearColor(key,y,dataObj){
   var s=cardShift(key,dataObj);
   return s ? (YEAR_COLORS[String(Number(y)-s)] || "#888888") : yearColor(y);
 }
+// 年份默认可见窗口：默认最近 4 年；轮胎组(p3)因 2027-01-01 单点挤占窗口，
+// 保留 2023 折线默认可见（最近 5 年），用户仍可点年份按钮自行切换。
+function initYearVisible(){
+  yearVisible={};
+  var ys=D.years||[];
+  var win=(D.pageId==="p3")?5:4;
+  ys.forEach(function(y,i){ yearVisible[y]=(i>=ys.length-win); });
+  allYearKeys().forEach(function(y){ if(yearVisible[y]===undefined) yearVisible[y]=true; });
+}
 
 // 年份全集：页面年份 ∪ 各指标 series 中实际出现的年份。
 // 月差/基差等「跨年窗口」指标的窗口跨越换月日，会带出下一年度（如 2027），
@@ -522,11 +531,8 @@ function init(){
     var thr=document.querySelector("#dataTable thead tr");
     if(thr) thr.innerHTML=D.tableCols.map(function(c){ return "<th"+(c.hl?" class='hl'":"")+">"+c.h+"</th>"; }).join("");
   }
-  // 默认展示最近 4 年，更早年份收起（可点击开启）
-  var n=D.years.length;
-  D.years.forEach(function(y,i){ yearVisible[y]=(i>=n-4); });
-  // 数据中新出现的年度（如换月带出的 2027）不在 D.years 内，默认可见
-  allYearKeys().forEach(function(y){ if(yearVisible[y]===undefined) yearVisible[y]=true; });
+  // 默认展示最近 4 年（轮胎组 5 年含 2023），更早年份收起（可点击开启）
+  initYearVisible();
   buildTabs(); buildSubTabs(); buildFilter(); buildTireTypeFilter(); buildOni(); buildSummary(); if(D.hideTable!==true) buildTable(); buildSections(); buildMichelin(); buildSankey(); buildFilterPanel();
   // 贸易流页默认显示「天胶+轮胎合计」（chain 子页）
   if(D.pageId==="p5" && window.__CHAIN__){ try{ switchSub("chain"); }catch(e){} }
@@ -604,12 +610,8 @@ function switchData(pid){
   // 释放旧图表实例
   allCharts.forEach(function(c){ try{c.dispose();}catch(e){} });
   charts=[]; allCharts=[]; filterChartInst=null; filterChartInsts=[]; sankeyYear=null;
-  // 年份可见性：默认最近 4 年
-  yearVisible={};
-  var n=D.years.length;
-  D.years.forEach(function(y,i){ yearVisible[y]=(i>=n-4); });
-  // 数据中新出现的年度（如换月带出的 2027）不在 D.years 内，默认可见
-  allYearKeys().forEach(function(y){ if(yearVisible[y]===undefined) yearVisible[y]=true; });
+  // 年份可见性：默认最近 4 年（轮胎组 5 年含 2023）
+  initYearVisible();
   // 页面元信息
   document.title="天然胶数据看板 · 贸易流";
   document.getElementById("latestDate").textContent=D.latestDataDate;
